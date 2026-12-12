@@ -1,0 +1,14 @@
+# Telifli ders notları ve onlardan üretilen veri (DUSDATA kitapları): depoya girmez
+veri/
+raw/
+notes.json
+
+# Kullanıcı hesapları ve ilerleme veritabanı
+sunucu/kayitlar/
+*.db
+*.db-shm
+*.db-wal
+
+# Yerel araç ayarları
+__pycache__/
+node_modules/

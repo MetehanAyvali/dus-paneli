@@ -1,0 +1,5 @@
+# Sunucuda (Linux) çalışan dosyalar LF kalmalı; Windows başlatıcıları CRLF
+*.sh text eol=lf
+*.service text eol=lf
+Caddyfile text eol=lf
+*.bat text eol=crlf

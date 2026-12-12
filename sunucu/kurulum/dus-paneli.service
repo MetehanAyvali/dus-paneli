@@ -1,0 +1,24 @@
+# systemd hizmeti: DUS Paneli'ni açılışta başlatır, çökerse yeniden başlatır.
+# Yeri: /etc/systemd/system/dus-paneli.service
+[Unit]
+Description=DUS Paneli
+After=network.target
+
+[Service]
+User=dus
+Group=dus
+WorkingDirectory=/opt/dus-paneli
+Environment=DUS_KAYIT_DIZINI=/var/lib/dus-paneli
+ExecStart=/usr/bin/node sunucu/sunucu.js --vekil
+Restart=always
+RestartSec=3
+
+# Sertleştirme: hizmet yalnızca kayıt klasörüne yazabilir, sistemin geri kalanına dokunamaz.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/dus-paneli
+
+[Install]
+WantedBy=multi-user.target

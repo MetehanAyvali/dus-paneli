@@ -1,0 +1,122 @@
+<section id="auth" class="auth" aria-label="Giriş">
+  <div class="auth-hero">
+    <svg class="auth-arch" viewBox="0 0 520 360" aria-hidden="true"><defs>
+      <linearGradient id="wireG" x1="0" x2="1"><stop offset="0" stop-color="#8FA3BF"/><stop offset=".5" stop-color="#F4F7FB"/><stop offset="1" stop-color="#8FA3BF"/></linearGradient>
+      <filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+      <g id="authTeeth"></g>
+      <path id="authWire" fill="none" stroke="url(#wireG)" stroke-width="3" filter="url(#glow)"/>
+      <g id="authBr"></g>
+    </svg>
+    <div class="auth-copy">
+      <h1>Sınava kadar<br>her gün tek bir görev.</h1>
+      <p>Ders notların, soru bankan, kartların ve sana göre dizilen bir takvim. Kaçırdığın gün kendiliğinden ileri kayar.</p>
+    </div>
+  </div>
+  <div class="auth-panel">
+    <div class="auth-tabs" role="tablist">
+      <button role="tab" id="tLogin" aria-selected="true" onclick="AUTH.tab('login')">Giriş yap</button>
+      <button role="tab" id="tReg" aria-selected="false" onclick="AUTH.tab('reg')">Hesap oluştur</button>
+    </div>
+    <form id="fLogin" class="auth-form" onsubmit="event.preventDefault();AUTH.login(this)">
+      <label class="fld">Kullanıcı adı<input name="u" required autocomplete="username" autocapitalize="none"></label>
+      <label class="fld">Şifre<input type="password" name="p" required autocomplete="current-password"></label>
+      <label class="chk"><input type="checkbox" name="keep" checked> Bu bilgisayarda açık kalsın</label>
+      <button class="btn big">Giriş yap</button>
+      <p class="auth-err" role="alert"></p>
+    </form>
+    <form id="fReg" class="auth-form hide" onsubmit="event.preventDefault();AUTH.register(this)">
+      <div class="two"><label class="fld">Adın<input name="name" required maxlength="40" autocomplete="given-name"></label>
+        <label class="fld">Kullanıcı adı<input name="u" required pattern="[a-z0-9._\-]{3,24}" title="3-24 karakter: küçük harf, rakam, nokta, tire" autocomplete="username" autocapitalize="none"></label></div>
+      <label class="fld">Şifre (en az 8 karakter)<input type="password" name="p" required minlength="8" autocomplete="new-password"></label>
+      <div class="two"><label class="fld">Sınav tarihi<input type="date" name="exam" required></label>
+        <label class="fld">Programa başlangıç<input type="date" name="start" required></label></div>
+      <label class="fld">Hedef branş<input name="goal" list="branslar" placeholder="Ör. Ortodonti"></label>
+      <fieldset class="fld"><legend>Haftalık tatil günleri</legend><div class="days" id="regDays"></div></fieldset>
+      <button class="btn big">Hesabı oluştur</button>
+      <p class="auth-err" role="alert"></p>
+    </form>
+    <p class="auth-note">Hesabın ve ilerlemen DUS Paneli sunucusunda yalnızca senin hesabına bağlı saklanır. Şifren geri çevrilemeyecek biçimde özetlenir; kimse göremez.</p>
+  </div>
+</section>
+<datalist id="branslar"><option>Ortodonti</option><option>Endodonti</option><option>Periodontoloji</option><option>Ağız, Diş ve Çene Cerrahisi</option><option>Protetik Diş Tedavisi</option><option>Restoratif Diş Tedavisi</option><option>Pedodonti</option><option>Ağız, Diş ve Çene Radyolojisi</option></datalist>
+<script>
+"use strict";
+// Hesaplar sunucuda: şifreler, oturumlar ve ilerleme tarayıcıda tutulmaz. Oturum, JavaScript'in okuyamadığı bir çerezde.
+const AUTH = (() => {
+  const DAYN = ["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
+  const err = (f, m) => { f.querySelector(".auth-err").textContent = m; };
+  let NOTE = null, saveT = null, pending = null;
+  async function api(method, url, body, opts = {}){
+    const r = await fetch(url, {method, credentials:"same-origin", keepalive:!!opts.keepalive,
+      headers: method === "GET" ? {} : {"Content-Type":"application/json", "X-DUS-Paneli":"1"}, body: body === undefined ? undefined : JSON.stringify(body)});
+    let d = {}; try { d = await r.json(); } catch (_) {}
+    if (r.status === 401 && window.PROFILE && !opts.quiet) { alert("Oturumun kapanmış. Yeniden giriş yapman gerekiyor."); location.reload(); }
+    if (!r.ok) throw new Error(d.hata || `Sunucu hatası (${r.status})`);
+    return d; }
+  function boot(o){
+    const k = o.kullanici; NOTE = o.duyuru || null;
+    window.PROFILE = {admin:k.admin, user:k.u, key:"dus-panel-data:"+k.u, name:k.name, goal:k.goal, exam:k.exam, start:k.start, offw:k.offw, legacy:false};
+    window.PROFILE_DATA = o.veri || {};
+    const s0 = document.createElement("script"); s0.src = "veri/icerik.js";   // soru ve kart verisi yalnızca girişten sonra iner
+    s0.onload = () => { document.getElementById("auth").remove(); document.body.classList.add("in");
+      const s = document.createElement("script"); s.textContent = document.getElementById("app").textContent; document.body.appendChild(s); };
+    s0.onerror = () => alert("Ders verisi yüklenemedi. Sunucunun çalıştığından emin ol.");
+    document.head.appendChild(s0); }
+  const flush = keepalive => { if (!pending) return; const d = pending; pending = null; clearTimeout(saveT);
+    return api("PUT", "/api/veri", d, {keepalive}).catch(e => { if (!keepalive) { pending = pending || d; window.toast && toast("İlerleme kaydedilemedi: " + e.message); } }); };
+  addEventListener("pagehide", () => flush(true));
+  return {
+    async init(){
+      if (!/^https?:$/.test(location.protocol)) { /* dosya olarak açıldı: sunucu yok */ document.querySelector(".auth-panel").innerHTML = `<h2 style="font-family:var(--display);text-transform:uppercase">Sunucuyu başlat</h2>
+        <p>DUS Paneli artık hesapları gizli tutmak için kendi sunucusuyla çalışıyor. Klasördeki <b>DUS Paneli Başlat.bat</b> dosyasına çift tıkla; tarayıcı kendiliğinden açılır.</p><div id="eski"></div>`;
+        // eski sürümden kalan ilerleme bu tarayıcıda duruyorsa indir; yeni sürümde İlerleme > Yedeği yükle ile alınır
+        const eski = Object.keys(localStorage).filter(k => k.startsWith("dus-panel-data:") || (k.startsWith("ortodontist-") || k === "dus-masa-v1"));
+        if (eski.length) document.getElementById("eski").innerHTML = `<p class="mut sm" style="margin-top:14px">Bu tarayıcıda eski sürümden kalan ilerleme var. İndir, sonra yeni sürümde giriş yapıp İlerleme sayfasındaki “Yedeği yükle” ile içeri al:</p>`
+          + eski.map(k => `<button class="btn ghost" style="margin:6px 6px 0 0" onclick="AUTH.eskiIndir('${k}')">${k.startsWith("dus-panel-data:") ? k.slice(15) : "Eski tek kişilik sürüm"} ilerlemesini indir</button>`).join("");
+        authArch(); return; }
+      let o; try { o = await api("GET", "/api/oturum", undefined, {quiet:true}); } catch (e) { document.querySelector(".auth-note").textContent = "Sunucuya ulaşılamadı: " + e.message; authArch(); return; }
+      if (o.kullanici) return boot(o);
+      const f = document.getElementById("fReg"); f.start.value = o.varsayilan.start; f.exam.value = o.varsayilan.exam;
+      document.getElementById("regDays").innerHTML = [1,2,3,4,5,6,0].map(d => `<label class="chk"><input type="checkbox" name="off" value="${d}" ${d===0?"checked":""}> ${DAYN[d].slice(0,3)}</label>`).join("");
+      if (o.ilk) { this.tab("reg"); document.querySelector(".auth-note").textContent = "İlk açılan hesap admin olur ve diğer hesapları yönetir."; }
+      else if (!o.kayitAcik) { document.getElementById("tReg").classList.add("hide"); document.querySelector(".auth-note").textContent = "Yeni hesap açmak kapalı. Giriş bilgilerini seni davet eden kişiden iste."; }
+      authArch(); },
+    tab(t){ const reg = t === "reg";
+      document.getElementById("fReg").classList.toggle("hide", !reg); document.getElementById("fLogin").classList.toggle("hide", reg);
+      document.getElementById("tReg").setAttribute("aria-selected", reg); document.getElementById("tLogin").setAttribute("aria-selected", !reg); },
+    async login(f){ err(f, ""); const b = f.querySelector("button"); b.disabled = true;
+      try { boot(await api("POST", "/api/giris", {u:f.u.value.trim().toLowerCase(), p:f.p.value, keep:f.keep.checked})); }
+      catch (e) { err(f, e.message); b.disabled = false; } },
+    async register(f){ err(f, ""); const b = f.querySelector("button"); b.disabled = true;
+      try { boot(await api("POST", "/api/kayit", {name:f.name.value.trim(), u:f.u.value.trim().toLowerCase(), p:f.p.value, exam:f.exam.value, start:f.start.value,
+        goal:f.goal.value.trim(), offw:[...f.querySelectorAll('[name=off]:checked')].map(x => +x.value)})); }
+      catch (e) { err(f, e.message); b.disabled = false; } },
+    // kendi verisi: değişiklikler biriktirilip yarım saniye sonra sunucuya yazılır
+    saveData(d, now){ pending = d; clearTimeout(saveT); if (now) return flush(false); saveT = setTimeout(() => flush(false), 600); },
+    update(p){ return api("PUT", "/api/profil", p); },
+    async changePass(old, nw){ try { await api("POST", "/api/sifre", {old, nw}); return true; } catch (e) { return e.message; } },
+    notice(){ return NOTE; },
+    eskiIndir(k){ const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([localStorage.getItem(k)], {type:"application/json"}));
+      a.download = `dus-paneli-eski-${k.replace(/[^a-z0-9.-]/gi, "-")}.json`; a.click(); },
+    // yönetim (sunucu her istekte adminliği yeniden denetler)
+    admin(){ return api("GET", "/api/yonetim"); },
+    adminDo(what, body){ return api(what === "duyuru" || what === "ayar" ? "PUT" : "POST", "/api/yonetim/" + what, body).then(r => { if (what === "duyuru") NOTE = body.t ? {t:body.t, at:Date.now(), by:PROFILE.name} : null; return r; }); },
+    backup(){ return api("GET", "/api/yonetim/yedek"); },
+    async logout(){ await flush(false); try { await api("POST", "/api/cikis", {}, {quiet:true}); } catch (_) {} location.hash = ""; location.reload(); }
+  };
+})();
+// giriş ekranındaki tel ve braketler: 14 diş, her braketin lastiği farklı renk
+function authArch(){
+  const cx=260, cy=330, rx=215, ry=255, n=14, pts=[], LIG=["#E8467C","#3FD0A4","#F2B632","#7FA7FF"];
+  for (let k=0;k<n;k++){ const phi=(170-k*(160/(n-1)))*Math.PI/180; pts.push({x:cx+rx*Math.cos(phi), y:cy-ry*Math.sin(phi), phi}); }
+  const wire = "M"+pts.map(p=>p.x.toFixed(1)+","+p.y.toFixed(1)).join(" L");
+  const len = Math.ceil(pts.slice(1).reduce((a,p,k)=>a+Math.hypot(p.x-pts[k].x,p.y-pts[k].y),0));
+  const w = document.getElementById("authWire"); w.setAttribute("d", wire); w.style.setProperty("--len", len);
+  const T = (p,k) => { const mol=Math.abs(Math.cos(p.phi)), ww=30+14*mol, h=38-6*mol, rot=90-p.phi*180/Math.PI;
+    return `<g transform="translate(${p.x.toFixed(1)},${p.y.toFixed(1)}) rotate(${rot.toFixed(1)})">`; };
+  document.getElementById("authTeeth").innerHTML = pts.map((p,k)=>{ const mol=Math.abs(Math.cos(p.phi)), ww=30+14*mol, h=38-6*mol;
+    return `${T(p,k)}<rect class="at" style="--k:${k}" x="${-ww/2}" y="${-h/2}" width="${ww}" height="${h}" rx="${9+4*mol}"/></g>`; }).join("");
+  document.getElementById("authBr").innerHTML = pts.map((p,k)=>`${T(p,k)}<g class="ab" style="--k:${k}"><rect x="-7" y="-6" width="14" height="12" rx="2.5" fill="#DCE4EC"/><circle r="7.5" fill="none" stroke="${LIG[k%4]}" stroke-width="3"/></g></g>`).join("");
+}
+document.addEventListener("DOMContentLoaded", () => AUTH.init()); // uygulama betiği (#app) bundan sonra ayrıştırılıyor
+</script>

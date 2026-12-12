@@ -1,0 +1,8 @@
+# Caddy: HTTPS sertifikasını Let's Encrypt'ten kendisi alır ve yeniler,
+# gelen istekleri makinenin içindeki DUS Paneli'ne (127.0.0.1:8790) iletir.
+# Yeri: /etc/caddy/Caddyfile   ALAN_ADI kurulumda değiştirilir (ör. 3-120-45-67.sslip.io)
+ALAN_ADI {
+	encode gzip
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy 127.0.0.1:8790
+}
