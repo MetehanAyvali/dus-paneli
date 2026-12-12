@@ -1,5 +1,5 @@
 
-/* ================= asistan (Claude) ================= */
+/* ================= asistan ================= */
 // Tarayıcıdan doğrudan Claude API: anahtar kullanıcının kendisinin, yalnızca bu tarayıcıda ve yalnızca Anthropic'e gider.
 const AI = {open:false, busy:false, msgs:[], log:[], speak:false, setup:false};
 const AIK = "dus-panel-ai:" + PF.user;
@@ -166,7 +166,7 @@ async function aiSend(text){
   } catch (e) {
     AI.msgs.pop(); // yanıtsız kalan kullanıcı mesajını geçmişten çıkar
     const st = e && e.status;
-    AI.log.push({r:"n", t: st===401 ? "API anahtarı geçersiz. Aşağıdan yeniden gir." : st===429 ? "Çok sık istek gönderildi; biraz bekleyip tekrar dene." : st===529||st===500 ? "Claude şu an yoğun; birazdan tekrar dene." : !navigator.onLine ? "İnternet bağlantısı yok." : `Bağlantı hatası: ${e && e.message || e}`});
+    AI.log.push({r:"n", t: st===401 ? "API anahtarı geçersiz. Aşağıdan yeniden gir." : st===429 ? "Çok sık istek gönderildi; biraz bekleyip tekrar dene." : st===529||st===500 ? "Yapay zeka servisi şu an yoğun; birazdan tekrar dene." : !navigator.onLine ? "İnternet bağlantısı yok." : `Bağlantı hatası: ${e && e.message || e}`});
     if (st===401) { localStorage.removeItem(AIK); aiClient = null; }
   }
   AI.busy = false; aiPaint(); }
@@ -174,8 +174,8 @@ const aiMd = t => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "
 function aiPaint(){
   const p = $("#aiPanel"); if (!p) return; p.classList.toggle("on", AI.open); $("#aiFab").setAttribute("aria-expanded", AI.open);
   if (!AI.open) return;
-  const free = !aiKey(); $("#aiMode").textContent = free ? "Ücretsiz mod" : "Claude ile çalışır";
-  if (AI.setup) { p.querySelector(".ai-body").innerHTML = `<div class="ai-key"><h3>Claude'u bağla (isteğe bağlı)</h3>
+  const free = !aiKey(); $("#aiMode").textContent = free ? "Ücretsiz mod" : "Yapay zeka ile çalışır";
+  if (AI.setup) { p.querySelector(".ai-body").innerHTML = `<div class="ai-key"><h3>Yapay zeka asistanını bağla (isteğe bağlı)</h3>
       <p class="mut sm">Asistan anahtarsız da ücretsiz çalışır: programını, izinlerini, ilerlemeni yönetir, notlarda konu arar ve soru sorar. Serbest sohbet ve notlara dayalı açıklama istersen kendi Anthropic API anahtarını ekleyebilirsin; kullanımı o hesaba faturalanır.</p>
       <p class="mut sm">Anahtar yalnızca bu tarayıcıda, ${esc(NAME)} hesabına bağlı saklanır ve yalnızca Anthropic'e gönderilir. Ortak kullanılan bir bilgisayarda kaydetme.</p>
       <form onsubmit="event.preventDefault();localStorage.setItem(AIK,this.k.value.trim());aiClient=null;AI.setup=false;aiPaint()"><label class="fld">API anahtarı<input name="k" type="password" required autocomplete="off" placeholder="sk-ant-..."></label>
@@ -188,7 +188,7 @@ function aiPaint(){
       ${window.webkitSpeechRecognition||window.SpeechRecognition ? `<button type="button" class="ai-mic" id="aiMic" onclick="aiListen()" aria-label="Sesle sor">${svg("mic")}</button>` : ""}
       <input name="t" placeholder="Bir şey sor…" autocomplete="off" ${AI.busy?"disabled":""} aria-label="Mesaj">
       <button class="btn" ${AI.busy?"disabled":""}>Gönder</button></form>
-    <div class="ai-foot">${free ? `<button type="button" onclick="AI.setup=true;aiPaint()">Claude'u bağla (isteğe bağlı)</button>` : `<button type="button" onclick="localStorage.removeItem(AIK);aiClient=null;AI.msgs=[];aiPaint()">Ücretsiz moda dön</button>`}</div>`;
+    <div class="ai-foot">${free ? `<button type="button" onclick="AI.setup=true;aiPaint()">Yapay zeka asistanını bağla (isteğe bağlı)</button>` : `<button type="button" onclick="localStorage.removeItem(AIK);aiClient=null;AI.msgs=[];aiPaint()">Ücretsiz moda dön</button>`}</div>`;
   const lg = $("#aiLog"); lg.scrollTop = lg.scrollHeight; if (!AI.busy) p.querySelector(".ai-in input").focus(); }
 function aiToggle(){ AI.open = !AI.open; aiPaint(); }
 function aiListen(){ const R = window.SpeechRecognition || window.webkitSpeechRecognition, r = new R(); r.lang = "tr-TR"; r.interimResults = false;

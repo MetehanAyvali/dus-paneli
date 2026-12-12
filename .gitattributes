@@ -3,3 +3,7 @@
 *.service text eol=lf
 Caddyfile text eol=lf
 *.bat text eol=crlf
+
+# Dil istatistikleri: üretilmiş sayfa sayılmasın, uzun satırlı el yazımı kod "küçültülmüş" sanılmasın
+"DUS Paneli.html" linguist-generated
+kaynak/panel_asistan.js -linguist-generated
